@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -628,6 +629,48 @@ func TestSchedule(t *testing.T) {
 	r.pass(2*time.Hour + time.Minute)
 	r.wantStr(".5.8.1.3.5.1", "RUSH HOUR")
 	r.wantStr(".6.5.0", string(id))
+}
+
+func TestUnusedScheduleEntries(t *testing.T) {
+	const plan = "1.3.6.1.4.1.1206.4.2.6.3.3.2.1.5.16"
+	for version, unused := range map[int]int{1: 1, 2: 0} {
+		r := start(t, Config{Version: version})
+		p, err := r.snmp.Get([]string{plan})
+		if err != nil || p.Variables[0].Value != unused {
+			t.Errorf("version %d: day plan %v %v, want %d", version, p, err, unused)
+		}
+		if n := r.plan.entry(r.clock()); n != 0 {
+			t.Errorf("version %d: entry %d is in use", version, n)
+		}
+		// Only version 2 can turn an entry off by its day plan.
+		want := gosnmp.NoError
+		if version == 1 {
+			want = gosnmp.BadValue
+		}
+		res, err := r.snmp.Set([]gosnmp.SnmpPDU{{Name: plan, Type: gosnmp.Integer, Value: 0}})
+		if err != nil || res.Error != want {
+			t.Errorf("version %d: day plan 0: %v %v, want %v", version, res, err, want)
+		}
+	}
+}
+
+func TestSupportedStandards(t *testing.T) {
+	const standards = "1.3.6.1.4.1.1206.4.2.6.1.4.0"
+	r := start(t, Config{Version: 2})
+	p, err := r.snmp.Get([]string{standards})
+	if err != nil || p.Error != gosnmp.NoError {
+		t.Fatal(p, err)
+	}
+	form := regexp.MustCompile(`^NTCIP \d{4}:(v\d\d\.\d\d|\d{4} v\d\d\.\d\d)$`)
+	for _, line := range strings.Split(string(p.Variables[0].Value.([]byte)), "\r\n") {
+		if !form.MatchString(line) {
+			t.Errorf("%q", line)
+		}
+	}
+	r = start(t, Config{})
+	if p, err := r.snmp.Get([]string{standards}); err != nil || p.Error != gosnmp.NoSuchName {
+		t.Errorf("version 1 has the list of version 2: %v %v", p, err)
+	}
 }
 
 func TestGarbageIsIgnored(t *testing.T) {

@@ -250,9 +250,10 @@ func (t *treeBuilder) build() {
 	}
 }
 
+func text(s string) func() []byte { return func() []byte { return []byte(s) } }
+
 func (t *treeBuilder) system() {
 	s := t.s
-	text := func(b string) func() []byte { return func() []byte { return []byte(b) } }
 	t.octets(system+".1.0", "sysDescr", text(fmt.Sprintf("SignalsMesh simulated message sign, NTCIP 1203 version %d", s.cfg.Version)))
 	t.add(system+".2.0", "sysObjectID", gosnmp.ObjectIdentifier, func() any { return "." + dms })
 	t.add(system+".3.0", "sysUpTime", gosnmp.TimeTicks, func() any { return uint32(s.clock().Sub(s.started) / (10 * time.Millisecond)) })
@@ -278,6 +279,11 @@ func (t *treeBuilder) global() {
 			func() []byte { return []byte(v) })
 	}
 	t.constant(g+".3.1.6.1", "moduleType.1", 3) // software
+	if s.cfg.Version > 1 {
+		// In the form that NTCIP 1201 gives: the year of a published
+		// standard, or only the version of one that was not final.
+		t.octets(g+".4.0", "controllerBaseStandards", text("NTCIP 1201:2005 v02.32\r\nNTCIP 1203:v02.35\r\nNTCIP 2301:2001 v01.08"))
+	}
 
 	p := &s.plan
 	c := global + ".3"
@@ -293,6 +299,10 @@ func (t *treeBuilder) global() {
 		return uint32(at.Unix() + int64(zone))
 	})
 	b := c + ".3"
+	firstPlan := 1
+	if s.cfg.Version > 1 {
+		firstPlan = 0 // turns the entry off
+	}
 	t.constant(b+".1.0", "maxTimeBaseScheduleEntries", len(p.entries))
 	for i := range p.entries {
 		e, n := &p.entries[i], strconv.Itoa(i+1)
@@ -301,7 +311,7 @@ func (t *treeBuilder) global() {
 		t.variable(b+".2.1.3."+n, "timeBaseScheduleDay."+n, &e.day, 0, 255)
 		// Day 31 is bit 31, which an SNMP integer shows as a negative number.
 		t.variable(b+".2.1.4."+n, "timeBaseScheduleDate."+n, &e.date, -1<<31, 1<<31-1)
-		t.variable(b+".2.1.5."+n, "timeBaseScheduleDayPlan."+n, &e.plan, 0, len(p.plans))
+		t.variable(b+".2.1.5."+n, "timeBaseScheduleDayPlan."+n, &e.plan, firstPlan, len(p.plans))
 	}
 	t.constant(b+".3.0", "maxDayPlans", len(p.plans))
 	t.constant(b+".4.0", "maxDayPlanEvents", len(p.plans[0]))

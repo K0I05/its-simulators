@@ -363,7 +363,7 @@ func New(cfg Config) (*Sign, error) {
 	s.started = s.clock()
 	s.lastTalk = s.started
 	s.light.init()
-	s.plan.init(s.started.In(cfg.Zone))
+	s.plan.init(s.started.In(cfg.Zone), cfg.Version)
 	s.updateSchedule()
 	s.show(blank, infinite, internalWeight, netip.Addr{}, sourceReset)
 	return s, nil

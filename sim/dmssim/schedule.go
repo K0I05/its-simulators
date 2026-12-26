@@ -19,9 +19,16 @@ type timetable struct {
 
 type planEvent struct{ hour, minute, action int }
 
-func (t *timetable) init(now time.Time) {
+func (t *timetable) init(now time.Time, version int) {
 	_, t.zone = now.Zone()
 	t.daylight = 2
+	if version == 1 {
+		// Version 1 has no day plan 0 for unused entries. Having no months,
+		// days and dates is what keeps them from being used.
+		for i := range t.entries {
+			t.entries[i].plan = 1
+		}
+	}
 }
 
 func (t *timetable) utc(now time.Time) time.Time { return now.Add(t.offset).UTC() }
