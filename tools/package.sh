@@ -23,6 +23,7 @@ for name; do
 		mkdir "$work/$folder"
 		CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$work/$folder/$name$suffix" "./cmd/$name"
 		cp "cmd/$name/README.md" LICENSE "$work/$folder/"
+		[ ! -d "cmd/$name/images" ] || cp -r "cmd/$name/images" "$work/$folder/"
 		rm -f "dist/$folder.zip"
 		(cd "$work" && zip -qr "$root/dist/$folder.zip" "$folder")
 		echo "dist/$folder.zip"

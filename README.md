@@ -4,6 +4,18 @@ Simulated roadside equipment, for testing software that talks to the real thing.
 anything to install. It speaks the equipment's own protocol, and has a web page that shows what it does and where you can
 break it.
 
+| [Message sign](cmd/smsign/README.md) | [Weather station](cmd/smess/README.md) |
+| --- | --- |
+| [![A simulated message sign that shows ROAD WORK, NEXT 5 KM](cmd/smsign/images/page.png)](cmd/smsign/README.md) | [![A simulated weather station in snow](cmd/smess/images/page.png)](cmd/smess/README.md) |
+| **[Signal controller](cmd/smsignal/README.md)** | **[Ramp meter, detector, counting station](cmd/smtraffic/README.md)** |
+| [![A simulated intersection with its two rings](cmd/smsignal/images/page.png)](cmd/smsignal/README.md) | [![A simulated ramp meter that holds traffic back](cmd/smtraffic/images/ramp.png)](cmd/smtraffic/README.md) |
+| **[Street lighting](cmd/smlight/README.md)** | **[Roadside unit](cmd/smrsu/README.md)** |
+| [![A simulated street with some failed lights](cmd/smlight/images/page.png)](cmd/smlight/README.md) | [![A simulated roadside unit that sends to vehicles](cmd/smrsu/images/page.png)](cmd/smrsu/README.md) |
+| **[Camera](cmd/smcam/README.md)** | |
+| [![A simulated camera above a highway](cmd/smcam/images/page.png)](cmd/smcam/README.md) | |
+
+## The simulators
+
 | Program | Simulates | Standard | Port | Page |
 | --- | --- | --- | --- | --- |
 | [`smsign`](cmd/smsign/README.md) | dynamic message sign | NTCIP 1203 v1, v2 | UDP 1161 | http://localhost:8203 |
@@ -15,7 +27,17 @@ break it.
 | [`smcam`](cmd/smcam/README.md) | fixed or pan-tilt-zoom camera | ONVIF, RTSP | TCP 8081, 8554 | http://localhost:8215 |
 
 They follow the published standards strictly, but none is a certified reference, and none has been compared with real
-equipment yet.
+equipment yet. Each program's own page says what it covers, what it leaves out, and what every option does.
+
+## What they have in common
+
+- **Nothing to install:** one file, for Windows, Linux or macOS.
+- **A live page:** what the equipment does, and each request it gets, with the names of the objects and not only their numbers.
+- **Faults on demand:** failed parts, lost power, a silent network, lost or late requests.
+- **A clock you can move** (all but the camera), so that you need not wait for a schedule, a time limit or a certificate to end.
+- **The versions that are out there:** older versions of a standard have nothing of the newer ones, as in the field.
+- **Many at once:** `-count 200` starts two hundred of them on ports one after another.
+- **Closed by default:** the page answers only on your own computer.
 
 ## Get one
 
@@ -30,6 +52,34 @@ tools/package.sh           # the downloads of all of them, in dist/
 ```
 
 Pushing a tag such as `v0.1.0` tests everything and publishes a release with the downloads.
+
+### First steps
+
+1. Start `smsign`, or `.\smsign.exe` in PowerShell on Windows, and open http://localhost:8203.
+2. Turn on **Switch on local**, type `[jp3]ROAD WORK[nl]AHEAD` and press **Show**. The sign shows it.
+3. Turn the switch off again and point your software at UDP port 1161, community `public`. Its requests appear at the bottom of the page.
+4. Break something, such as **Answers the network**, and see what your software makes of it.
+
+### Break things from a script
+
+The buttons on the pages send small JSON requests, which a test can send too. This opens the cabinet door of the first sign
+and cuts its network, then reads its state:
+
+```sh
+curl -X POST http://localhost:8203/api/signs/1/actions -d '{"do": "door", "on": true}'
+curl -X POST http://localhost:8203/api/signs/1/actions -d '{"do": "communications", "on": false}'
+curl http://localhost:8203/api/signs/1
+```
+
+| Simulator | Path |
+| --- | --- |
+| `smsign` | `/api/signs/1` |
+| `smess` | `/api/stations/1` |
+| `smsignal` | `/api/controllers/1` |
+| `smtraffic`, `smlight`, `smrsu` | `/api/devices/1` |
+| `smcam` | `/api/cameras/1` |
+
+The browser's developer tools show what each button sends. These requests belong to the pages and may change with them.
 
 ## Inside
 

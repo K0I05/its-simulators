@@ -93,7 +93,7 @@ function show() {
     el('tbody', {}, ...(t.rows || []).map(r => el('tr', {}, ...r.map(v => el('td', { textContent: v }))))))))
   if (state.facts.length) panels.unshift(el('section', {}, el('dl', {}, ...state.facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]))))
   const wide = groups.get(''); wide.style.cssText = 'display:grid;gap:16px'; wide.replaceChildren(...panels)
-  const log = state.log.filter(e => e.seq > cleared && (!$('only').checked || e.request === 'set' || e.result !== 'NoError')).reverse()
+  const log = (state.log || []).filter(e => e.seq > cleared && (!$('only').checked || e.request === 'set' || e.result !== 'NoError')).reverse()
   const key = number + ':' + log.map(e => e.seq).join()
   if (key === seen) return
   seen = key
@@ -103,7 +103,7 @@ async function refresh() {
   try { const r = await fetch(`api/devices/${number}`); if (r.ok) { state = await r.json(); show() } } catch { $('address').textContent = 'The simulator has stopped.' }
   setTimeout(refresh, 500)
 }
-$('clear').onclick = () => { cleared = Math.max(0, ...state.log.map(e => e.seq)); show() }
+$('clear').onclick = () => { cleared = Math.max(0, ...(state.log || []).map(e => e.seq)); show() }
 $('only').onchange = show
 $('device').onchange = e => { number = +e.target.value; cleared = 0; shape = '' }
 fetch('api/devices').then(r => r.json()).then(l => {
