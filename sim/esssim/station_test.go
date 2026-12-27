@@ -237,6 +237,28 @@ func TestReadings(t *testing.T) {
 }
 
 // A sensor that fails gives the standard's code for no reading.
+// Rain has to begin and end at the right time, also when nobody asked the
+// station anything while it fell.
+func TestTimesOfRain(t *testing.T) {
+	r := start(t, Config{Version: 1})
+	r.do(Action{Do: "weather", Text: "clear"})
+	r.pass(time.Hour)
+	r.do(Action{Do: "weather", Text: "rain"})
+	now := func() int {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return int(r.utc().Unix())
+	}
+	begin := now()
+	r.pass(time.Hour)
+	r.wantAbout("2.6.8.0", begin-10, begin+10)
+	r.do(Action{Do: "weather", Text: "clear"})
+	end := now()
+	r.pass(time.Hour)
+	r.wantAbout("2.6.8.0", begin-10, begin+10)
+	r.wantAbout("2.6.9.0", end-10, end+600)
+}
+
 func TestNoReading(t *testing.T) {
 	r := start(t, Config{Weather: "rain"})
 	for _, name := range sensorKinds {
