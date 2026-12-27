@@ -114,7 +114,9 @@ func (s *Station) step(dt float64) {
 	fell := w.Precipitation * dt / 3600
 	s.remember(fell)
 
-	switch now := s.utc(); {
+	// The time of this step, which is past when the station catches up after
+	// a while in which nobody asked it anything.
+	switch now := s.at.Add(s.offset).UTC(); {
 	case w.Precipitation > 0 && s.event.raining.IsZero():
 		s.event.raining, s.event.began = now, now
 	case w.Precipitation == 0 && !s.event.raining.IsZero():
