@@ -18,8 +18,8 @@ type Modbus struct {
 	Holding   *Area // registers of 16 bits
 	Input     *Area
 	Identity  [3]string // vendor, product code, revision
-	// Allow says whether a client may write there, if it is set.
-	Allow func(a *Area, offset, n int) bool
+	// Locked says that nobody may write now, if it is set.
+	Locked func() bool
 }
 
 // Open makes a session for ServeSessions.
@@ -68,7 +68,7 @@ func (m *Modbus) answer(p []byte) (reply []byte, code byte, name, what string) {
 		}
 		return fmt.Sprintf("%s %d, %d: %s", a.Name, at, n, a.Names(at/8, (at%8+n+7)/8))
 	}
-	refused := func(a *Area, offset, n int) bool { return m.Allow != nil && !m.Allow(a, offset, n) }
+	refused := m.Device.RefuseWrites || m.Locked != nil && m.Locked()
 	readRegisters := func(a *Area, at, n int) []byte {
 		a.Fill()
 		return append([]byte{fn, byte(2 * n)}, a.Data[2*at:2*(at+n)]...)
@@ -126,11 +126,11 @@ func (m *Modbus) answer(p []byte) (reply []byte, code byte, name, what string) {
 			}
 			data = p[6:]
 		}
-		if at+n > 8*len(a.Data) || refused(a, at/8, (at%8+n+7)/8) {
+		if at+n > 8*len(a.Data) {
 			return nil, 2, name, fmt.Sprintf("%s %d", a.Name, at)
 		}
 		what = bits(a, at, n)
-		if m.Device.RefuseWrites {
+		if refused {
 			return nil, 4, name, what
 		}
 		a.Fill()
@@ -159,11 +159,11 @@ func (m *Modbus) answer(p []byte) (reply []byte, code byte, name, what string) {
 			}
 			data = p[10:]
 		}
-		if !a.Within(2*at, 2*n) || !a.Within(2*from, 2*count) || refused(a, 2*at, 2*n) {
+		if !a.Within(2*at, 2*n) || !a.Within(2*from, 2*count) {
 			return nil, 2, name, fmt.Sprintf("%s %d", a.Name, at)
 		}
 		what = registers(a, at, n)
-		if m.Device.RefuseWrites {
+		if refused {
 			return nil, 4, name, what
 		}
 		if fn == 22 {
