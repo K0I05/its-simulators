@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulated visibility sensor</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#eef1f4, #14181d); --panel: light-dark(#fff, #1c2228); --line: light-dark(#d5dbe1, #303841);
+  --text: light-dark(#1b232b, #e4e9ee); --dim: light-dark(#5a6774, #97a4b1); --accent: light-dark(#0b6bcb, #6bb1f5);
+  --bad: light-dark(#b3261e, #ff8f85); --good: light-dark(#19703d, #6fd195) }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel) }
+h1 { font-size: 16px; margin: 0 } h2 { font-size: 13px; margin: 0 0 10px } header .dim { flex: 1 }
+.dim { color: var(--dim) }
+main { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; gap: 16px }
+.cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); align-items: start }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0 }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 } dt { color: var(--dim) } dd { margin: 0; overflow-wrap: anywhere }
+.log { font: 12.5px/1.5 ui-monospace, monospace }
+.bad { color: var(--bad) } .good { color: var(--good) }
+.row { display: flex; align-items: center; gap: 8px; min-height: 32px; justify-content: space-between } .row > span:last-child { display: flex; gap: 6px; align-items: center }
+button, select, input[type=number] { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; min-height: 30px }
+button { cursor: pointer } button:hover { border-color: var(--accent) } :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+input[type=number] { width: 84px } input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent) } input[type=range] { width: 130px; accent-color: var(--accent) }
+.scroll { overflow-x: auto } table { border-collapse: collapse; width: 100% } th { text-align: left; font-weight: 500; color: var(--dim) } th, td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums }
+.log { max-height: 380px; overflow: auto; border-top: 1px solid var(--line) } .log > div { display: grid; grid-template-columns: 70px 62px 150px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line) }
+.log span { overflow-wrap: anywhere; min-width: 0 } label { display: inline-flex; gap: 6px; align-items: center } .log .what div + div { color: var(--dim) }
+#problem { position: fixed; inset: auto 20px 20px; margin: auto; max-width: 520px; background: #7c1d17; color: #fff; padding: 10px 14px; border-radius: 8px }
+[hidden] { display: none !important }
+@media (max-width: 620px) { .log > div { grid-template-columns: 1fr 1fr 1fr } .log .what { grid-column: 1 / -1 } }
+.log > div { grid-template-columns: 80px 70px 1fr }
+svg { display: block; width: 100%; height: auto; border-radius: 10px }
+.pair { display: grid; gap: 16px; align-content: start } #now { font-size: 15px } code { font: 12.5px/1.5 ui-monospace, monospace; overflow-wrap: anywhere }
+</style>
+</head>
+<body>
+<header><h1>Simulated visibility sensor</h1><span class="dim" id="address"></span><label id="chooser" hidden>Sensor <select id="device"></select></label></header>
+<main>
+  <svg viewBox="0 0 1200 230" role="img" aria-label="What the sensor sees: a road with trees that vanish in fog">
+    <defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#7d93a8"/><stop offset="1" stop-color="#b9c4cd"/></linearGradient></defs>
+    <rect width="1200" height="230" fill="url(#sky)"/><path d="M0 170 Q300 140 600 165 T1200 150 V230 H0Z" fill="#56684f"/>
+    <path d="M250 230 L640 158 H652 L560 230Z" fill="#454b51"/>
+    <g id="posts"></g><g id="drops"></g>
+    <g fill="#e8ecef" stroke="#59636d" stroke-width="2"><path d="M120 230V60h10v170z"/><path d="M125 70 L70 50 M125 70 L180 50" stroke="#e8ecef" stroke-width="9"/><rect x="44" y="34" width="36" height="24" rx="6"/><rect x="170" y="34" width="36" height="24" rx="6"/></g>
+  </svg>
+  <div class="cols">
+    <section><h2>Now</h2><dl id="now"></dl></section>
+    <div class="pair"><section><h2>Weather</h2><div id="weather"></div></section>
+      <section><h2>Settings of the sensor</h2><div id="settings"></div></section></div>
+    <section><h2>Break it</h2><div id="faults"></div></section>
+  </div>
+  <section><div class="row"><h2>On the line</h2><span><button id="clear">Clear</button></span></div><div class="log" id="log"></div></section>
+</main>
+<div id="problem" role="alert" hidden></div>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+let state, number = 1, cleared = 0, list = [], seen = ''
+const updates = []
+async function act(action) {
+  $('problem').hidden = true
+  try {
+    const r = await fetch(`api/devices/${number}/actions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) })
+    if (!r.ok) throw new Error((await r.text()).trim())
+    state = await r.json()
+  } catch (e) { $('problem').textContent = e.message; $('problem').hidden = false }
+  show()
+}
+const row = (parent, label, ...boxes) => $(parent).append(el('div', { className: 'row' }, el('span', { textContent: label }), el('span', {}, ...boxes)))
+function toggle(parent, label, key, name = key) {
+  const box = el('input', { type: 'checkbox', ariaLabel: label, onchange: () => act({ do: name, on: box.checked }) })
+  updates.push(() => { box.checked = state[key] }); row(parent, label, box)
+}
+function amount(parent, label, key, low, high, unit) {
+  const box = el('input', { type: 'number', min: low, max: high, ariaLabel: label, onchange: () => act({ do: key, value: +box.value }) })
+  updates.push(() => { if (document.activeElement !== box) box.value = Math.round(state[key]) }); row(parent, label, box, unit)
+}
+function choice(parent, label, options, get, send) {
+  const box = el('select', { ariaLabel: label, onchange: () => act(send(box.value)) }, ...options.map(([value, textContent]) => el('option', { value, textContent })))
+  updates.push(() => { if (document.activeElement !== box) box.value = get() }); row(parent, label, box)
+}
+const alarm = (label, index, ...names) => choice('faults', label, names.map((n, i) => [i, n]), () => state.alarms[index], v => ({ do: 'alarm', index, value: +v }))
+const button = (textContent, action) => el('button', { type: 'button', textContent, onclick: () => act(action) })
+function setUp() {
+  choice('weather', 'It is', state.weathers.map(w => [w, w]), () => state.weather, text => ({ do: 'weather', text }))
+  amount('weather', 'Visibility', 'visibility', 5, 100000, 'm')
+  row('weather', 'Visibility as the weather has it', button('Reset', { do: 'visibility', value: 0 }))
+  toggle('faults', 'Answers', 'answers', 'communications')
+  toggle('faults', 'Wrong speed of the line', 'garbled')
+  toggle('faults', 'Wrong checksums', 'badSum')
+  const lens = ['clean', 'blocked', 'slightly dirty', 'dirty']
+  alarm('Lens of the light source', 1, ...lens); alarm('Lens of the detector', 3, ...lens)
+  alarm('Light source', 0, 'works', 'too weak', 'too strong'); alarm('Hood', 6, 'warm', 'too cold', 'too hot', 'no sensor')
+  alarm('Outside temperature', 7, 'measured', 'too cold', 'too hot', 'no sensor')
+  row('faults', 'Power', button('Off and on', { do: 'restart' })); row('faults', 'Connections', button('Cut off', { do: 'drop' }))
+  const kinds = ['visibility', 'SYNOP', 'METAR', 'generic SYNOP'], sizes = ['basic', 'partial', 'full']
+  choice('settings', 'Message', Array.from({ length: 12 }, (_, i) => [i, `${i}: ${kinds[Math.floor(i / 3)]}, ${sizes[i % 3]}`]), () => state.message, v => ({ do: 'message', value: +v }))
+  toggle('settings', 'Sends only when asked', 'polled')
+  amount('settings', 'Else every', 'interval', 1, 36000, 's')
+}
+const NS = 'http://www.w3.org/2000/svg'
+const shape = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); $(parent).append(e); return e }
+const trees = [60, 150, 400, 900, 2500, 8000].map((far, i) => {
+  const size = 90 / (1 + i * .55), x = 1120 - i * 92, y = 205 - i * 9
+  return { far, e: shape('posts', 'path', { d: `M${x} ${y} v${-size * .3} h${-size * .35} L${x + 3} ${y - size * 1.5} L${x + 6 + size * .35} ${y - size * .3} h${-size * .35} v${size * .3} z`, fill: '#2f4a34' }) }
+})
+const haze = shape('posts', 'rect', { width: 1200, height: 230, fill: '#c9d0d6' })
+let drawn = ''
+function draw() {
+  // What is as far as one can see keeps 5 % of its contrast.
+  for (const t of trees) t.e.style.opacity = Math.exp(-3 * t.far / state.visibility)
+  haze.style.opacity = Math.min(.75, 90 / state.visibility)
+  if (drawn === state.weather) return
+  drawn = state.weather
+  $('drops').replaceChildren()
+  const snow = /snow|pellets|hail/.test(state.weather)
+  for (let i = 0; i < Math.min(260, state.rate * 30); i++) {
+    const x = (i * 197) % 1200, y = (i * 89) % 230
+    if (snow) shape('drops', 'circle', { cx: x, cy: y, r: 2.4, fill: '#fff' }); else shape('drops', 'path', { d: `M${x} ${y}l-3 13`, stroke: '#dbe8f5', 'stroke-width': 1.3 })
+  }
+}
+const STATUS = ['no fault', 'may be less exact', 'less exact', 'needs maintenance']
+function show() {
+  updates.forEach(f => f()); draw()
+  $('address').textContent = `CS125 with the ID ${state.id}, on TCP ${list[number - 1]?.address}`
+  const facts = [['Visibility', state.visibility.toLocaleString('en') + ' m' + (state.set ? ', set by hand' : '')], ['Weather', `${state.weather} (SYNOP ${state.synop}, METAR ${state.metar})`],
+    ['Precipitation', state.warm ? state.rate + ' mm/h' : 'not known in the first minute'], ['Temperature', state.alarms[7] === 3 ? 'no sensor' : state.celsius + ' °C'], ['Status', `${state.status}: ${STATUS[state.status]}`], ['Connections', state.connections]]
+  $('now').replaceChildren(...facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v, className: k === 'Status' ? (state.status ? 'bad' : 'good') : '' })]))
+  const log = state.log.filter(e => e.seq > cleared).reverse(), key = number + ':' + log.map(e => e.seq).join()
+  if (key === seen) return
+  seen = key
+  $('log').replaceChildren(...log.map(e => el('div', {}, el('span', { className: 'dim', textContent: new Date(e.time).toLocaleTimeString([], { hour12: false }) }), el('span', { className: e.what === 'ignored' ? 'bad' : '', textContent: e.what }), el('span', { textContent: e.text }))))
+  if (!log.length) $('log').append(el('p', { className: 'dim', textContent: 'Nothing yet.' }))
+}
+async function refresh() {
+  try { const n = number, r = await fetch(`api/devices/${n}`); if (r.ok) { const s = await r.json(); if (n === number) { const first = !state; state = s; if (first) setUp(); show() } } } catch { $('address').textContent = 'The simulator has stopped.' }
+  setTimeout(refresh, 500)
+}
+$('clear').onclick = () => { cleared = Math.max(0, ...state.log.map(e => e.seq)); show() }
+$('device').onchange = e => { number = +e.target.value; cleared = 0; drawn = '' }
+fetch('api/devices').then(r => r.json()).then(l => {
+  list = l; $('device').append(...l.map((d, i) => el('option', { value: i + 1, textContent: d.name }))); $('chooser').hidden = l.length < 2; refresh()
+})
+</script>
+</body>
+</html>

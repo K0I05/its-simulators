@@ -13,8 +13,8 @@ break it.
 | [![A simulated street with some failed lights](cmd/smlight/images/page.png)](cmd/smlight/README.md) | [![A simulated roadside unit that sends to vehicles](cmd/smrsu/images/page.png)](cmd/smrsu/README.md) |
 | **[Camera](cmd/smcam/README.md)** | **[PLC](cmd/smplc/README.md)** |
 | [![A simulated camera above a highway](cmd/smcam/images/page.png)](cmd/smcam/README.md) | [![A simulated PLC that holds the level of a tank](cmd/smplc/images/page.png)](cmd/smplc/README.md) |
-| **[RTU](cmd/smrtu/README.md)** | |
-| [![A simulated RTU at a pumping station without mains power](cmd/smrtu/images/page.png)](cmd/smrtu/README.md) | |
+| **[RTU](cmd/smrtu/README.md)** | **[Visibility and present weather sensor](cmd/smpwx/README.md)** |
+| [![A simulated RTU at a pumping station without mains power](cmd/smrtu/images/page.png)](cmd/smrtu/README.md) | [![A simulated visibility sensor beside a road in freezing fog](cmd/smpwx/images/page.png)](cmd/smpwx/README.md) |
 
 ## The simulators
 
@@ -29,6 +29,7 @@ break it.
 | [`smcam`](cmd/smcam/README.md) | fixed or pan-tilt-zoom camera | ONVIF, RTSP | TCP 8081, 8554 | http://localhost:8215 |
 | [`smplc`](cmd/smplc/README.md) | PLC by Siemens, Rockwell, Mitsubishi, Omron or Schneider | S7 communication, EtherNet/IP, MC protocol, FINS, Modbus TCP | TCP 1102, 44818, 5007, 9600, 5020 | http://localhost:8250 |
 | [`smrtu`](cmd/smrtu/README.md) | RTU of a pumping station | DNP3, Modbus TCP | TCP 20000, 5021 | http://localhost:8260 |
+| [`smpwx`](cmd/smpwx/README.md) | visibility and present weather sensor, Campbell Scientific CS125 | the maker's own messages with SYNOP and METAR codes | TCP 4001 | http://localhost:8270 |
 
 They follow the published standards strictly (some PLC protocols have none, and follow what is generally known), but none is a certified reference, and none has been compared with real
 equipment yet. Each program's own page says what it covers, what it leaves out, and what every option does.
@@ -38,7 +39,7 @@ equipment yet. Each program's own page says what it covers, what it leaves out, 
 - **Nothing to install:** one file, for Windows, Linux or macOS.
 - **A live page:** what the equipment does, and each request it gets, with the names of the objects and not only their numbers.
 - **Faults on demand:** failed parts, lost power, a silent network, lost or late requests.
-- **A clock you can move** (all but the camera), so that you need not wait for a schedule, a time limit or a certificate to end.
+- **A clock you can move** (all but the camera and the visibility sensor), so that you need not wait for a schedule, a time limit or a certificate to end.
 - **The versions that are out there:** older versions of a standard have nothing of the newer ones, as in the field.
 - **Many at once:** `-count 200` starts two hundred of them on ports one after another.
 - **Closed by default:** the page answers only on your own computer.
@@ -80,7 +81,7 @@ curl http://localhost:8203/api/signs/1
 | `smsign` | `/api/signs/1` |
 | `smess` | `/api/stations/1` |
 | `smsignal` | `/api/controllers/1` |
-| `smtraffic`, `smlight`, `smrsu`, `smplc`, `smrtu` | `/api/devices/1` |
+| `smtraffic`, `smlight`, `smrsu`, `smplc`, `smrtu`, `smpwx` | `/api/devices/1` |
 | `smcam` | `/api/cameras/1` |
 
 The browser's developer tools show what each button sends. These requests belong to the pages and may change with them.
@@ -105,6 +106,7 @@ go sign.Serve(ctx, conn) // conn is a UDP socket
 | `sim/camsim` | camera |
 | `sim/plcsim`, `sim/rtusim` | PLC, RTU |
 | `sim/plantsim` | the tank, the program and the page that both have |
+| `sim/pwxsim` | visibility and present weather sensor |
 | `sim/simagent`, `sim/snmpsim` | the SNMP agents that some of them share |
 
 `go test ./...` tests them all. With `NTCIP_MIBS` naming a folder with the published MIB files, it also compares the
