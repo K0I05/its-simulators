@@ -157,7 +157,7 @@ func New(c Config) (*RTU, error) {
 	r.layModbus()
 	r.OnScan = r.scan
 	r.Apply()
-	r.events = nil
+	r.events, r.overflow = nil, false
 	for _, list := range r.points {
 		for _, p := range list {
 			p.last = p.value()
