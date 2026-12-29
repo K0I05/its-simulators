@@ -133,6 +133,9 @@ func TestEventsStayUntilConfirmed(t *testing.T) {
 
 func TestOverflow(t *testing.T) {
 	f := setUp(t, Config{Events: 10})
+	if got := f.ask("C0 01 3C02 06"); got[3]&0x08 != 0 {
+		t.Error("events were lost before anything happened")
+	}
 	for i := range 30 {
 		f.r.DoorOpen = i%2 == 0
 		f.wait(time.Second)
